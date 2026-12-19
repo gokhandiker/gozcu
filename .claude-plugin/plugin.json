@@ -1,0 +1,12 @@
+{
+  "name": "gozcu",
+  "version": "0.1.0",
+  "description": "Lookout for how leading tech companies use AI across the product lifecycle. Delta scans against a claim ledger, sourced and labelled reports in English or Turkish.",
+  "author": {
+    "name": "gokhandiker"
+  },
+  "homepage": "https://github.com/gokhandiker/gozcu",
+  "repository": "https://github.com/gokhandiker/gozcu",
+  "license": "MIT",
+  "keywords": ["research", "ai", "product-development", "developer-tools", "industry-watch", "report"]
+}

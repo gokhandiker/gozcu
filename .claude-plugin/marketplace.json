@@ -1,0 +1,14 @@
+{
+  "name": "gozcu",
+  "owner": {
+    "name": "gokhandiker"
+  },
+  "description": "Marketplace for the gozcu plugin",
+  "plugins": [
+    {
+      "name": "gozcu",
+      "source": "./",
+      "description": "Industry lookout: how leading tech companies use AI from scope to production, reported as sourced deltas"
+    }
+  ]
+}

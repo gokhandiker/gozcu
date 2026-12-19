@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<rss version="2.0"><channel><title>Fixture RSS</title>
+<item><title>Spec-driven development with agents</title><link>https://example.com/rss-a</link>
+<pubDate>Mon, 14 Dec 2026 10:00:00 GMT</pubDate><description>&lt;p&gt;How teams write specs.&lt;/p&gt;</description></item>
+<item><title>Old post</title><link>https://example.com/rss-old</link>
+<pubDate>Tue, 01 Sep 2026 10:00:00 GMT</pubDate><description>Too old for the window.</description></item>
+<item><title>Undated post</title><link>https://example.com/rss-undated</link><description>No date.</description></item>
+</channel></rss>

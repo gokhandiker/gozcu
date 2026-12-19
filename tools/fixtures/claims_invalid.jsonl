@@ -1,0 +1,6 @@
+{"topic":"mobile","company":"Google","claim":"ok line","url":"https://example.com/ok","label":"company","published":"2026-01-02"}
+not json at all
+{"topic":"mobile","company":"X","claim":"bad label","url":"https://example.com/x","label":"rumor"}
+
+{"topic":"mobile","company":"X","claim":"bad url","url":"ftp://example.com/x","label":"company"}
+{"topic":"mobile","company":"X","claim":"bad date","url":"https://example.com/d","label":"company","published":"12/01/2026"}

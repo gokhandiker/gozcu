@@ -1,0 +1,7 @@
+{
+  "language": "en",
+  "default_lookback_days": 30,
+  "max_researchers": 5,
+  "feed_timeout_seconds": 10,
+  "max_candidates_per_topic": 40
+}

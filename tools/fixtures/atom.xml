@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<feed xmlns="http://www.w3.org/2005/Atom"><title>Fixture Atom</title>
+<entry><title>Build pipeline update</title><link rel="alternate" href="https://example.com/atom-1"/>
+<published>2026-12-10T08:00:00Z</published><updated>2026-12-11T08:00:00Z</updated><summary>CI changes.</summary></entry>
+<entry><title>January note</title><link href="https://example.com/atom-old"/>
+<updated>2026-01-05T00:00:00Z</updated><summary>Old.</summary></entry>
+</feed>

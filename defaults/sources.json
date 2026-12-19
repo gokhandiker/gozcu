@@ -1,0 +1,711 @@
+[
+  {
+    "id": "android-developers-blog",
+    "name": "Android Developers Blog",
+    "url": "https://android-developers.googleblog.com/",
+    "feed_url": "https://android-developers.googleblog.com/atom.xml",
+    "kind": "company-blog",
+    "topics": [
+      "mobile",
+      "build-review-test"
+    ],
+    "company": "Google"
+  },
+  {
+    "id": "android-studio-releases",
+    "name": "Android Studio Release Updates",
+    "url": "https://androidstudio.googleblog.com/",
+    "feed_url": "https://androidstudio.googleblog.com/feeds/posts/default",
+    "kind": "vendor-changelog",
+    "topics": [
+      "mobile",
+      "build-review-test"
+    ],
+    "company": "Google",
+    "topical": true
+  },
+  {
+    "id": "androidx-release-notes",
+    "name": "AndroidX Release Notes",
+    "url": "https://developer.android.com/jetpack/androidx/versions",
+    "feed_url": "https://developer.android.com/feeds/androidx-release-notes.xml",
+    "kind": "vendor-changelog",
+    "topics": [
+      "mobile"
+    ],
+    "company": "Google",
+    "topical": true
+  },
+  {
+    "id": "google-developers-blog",
+    "name": "Google for Developers Blog",
+    "url": "https://developers.googleblog.com/",
+    "feed_url": "https://developers.googleblog.com/feeds/posts/default",
+    "kind": "company-blog",
+    "topics": [
+      "build-review-test",
+      "developer-practice",
+      "mobile"
+    ],
+    "company": "Google"
+  },
+  {
+    "id": "firebase-blog",
+    "name": "Firebase Blog",
+    "url": "https://firebase.blog/",
+    "feed_url": "https://firebase.blog/rss.xml",
+    "kind": "company-blog",
+    "topics": [
+      "production-insight",
+      "mobile"
+    ],
+    "company": "Google"
+  },
+  {
+    "id": "firebase-android-sdk-releases",
+    "name": "Firebase Android SDK releases",
+    "url": "https://github.com/firebase/firebase-android-sdk/releases",
+    "feed_url": "https://github.com/firebase/firebase-android-sdk/releases.atom",
+    "kind": "vendor-changelog",
+    "topics": [
+      "production-insight",
+      "mobile"
+    ],
+    "company": "Google",
+    "topical": true
+  },
+  {
+    "id": "google-cloud-devops",
+    "name": "Google Cloud DevOps & SRE Blog",
+    "url": "https://cloud.google.com/blog/products/devops-sre",
+    "feed_url": "https://cloudblog.withgoogle.com/products/devops-sre/rss/",
+    "kind": "company-blog",
+    "topics": [
+      "production-insight",
+      "developer-practice"
+    ],
+    "company": "Google"
+  },
+  {
+    "id": "gemini-cli-releases",
+    "name": "Gemini CLI releases",
+    "url": "https://github.com/google-gemini/gemini-cli/releases",
+    "feed_url": "https://github.com/google-gemini/gemini-cli/releases.atom",
+    "kind": "vendor-changelog",
+    "topics": [
+      "build-review-test",
+      "developer-practice"
+    ],
+    "company": "Google",
+    "topical": true
+  },
+  {
+    "id": "meta-engineering",
+    "name": "Engineering at Meta",
+    "url": "https://engineering.fb.com/",
+    "feed_url": "https://engineering.fb.com/feed/",
+    "kind": "company-blog",
+    "topics": [
+      "build-review-test",
+      "developer-practice",
+      "mobile"
+    ],
+    "company": "Meta"
+  },
+  {
+    "id": "msft-engineering",
+    "name": "Engineering@Microsoft",
+    "url": "https://devblogs.microsoft.com/engineering-at-microsoft/",
+    "feed_url": "https://devblogs.microsoft.com/engineering-at-microsoft/feed/",
+    "kind": "company-blog",
+    "topics": [
+      "developer-practice",
+      "build-review-test"
+    ],
+    "company": "Microsoft"
+  },
+  {
+    "id": "github-blog",
+    "name": "GitHub Blog",
+    "url": "https://github.blog/",
+    "feed_url": "https://github.blog/feed/",
+    "kind": "company-blog",
+    "topics": [
+      "build-review-test",
+      "developer-practice"
+    ],
+    "company": "GitHub"
+  },
+  {
+    "id": "github-changelog",
+    "name": "GitHub Changelog",
+    "url": "https://github.blog/changelog/",
+    "feed_url": "https://github.blog/changelog/feed/",
+    "kind": "vendor-changelog",
+    "topics": [
+      "build-review-test",
+      "developer-practice"
+    ],
+    "company": "GitHub"
+  },
+  {
+    "id": "github-copilot-cli-releases",
+    "name": "GitHub Copilot CLI releases",
+    "url": "https://github.com/github/copilot-cli/releases",
+    "feed_url": "https://github.com/github/copilot-cli/releases.atom",
+    "kind": "vendor-changelog",
+    "topics": [
+      "build-review-test"
+    ],
+    "company": "GitHub",
+    "topical": true
+  },
+  {
+    "id": "aws-devops-blog",
+    "name": "AWS DevOps & Developer Productivity Blog",
+    "url": "https://aws.amazon.com/blogs/devops/",
+    "feed_url": "https://aws.amazon.com/blogs/devops/feed/",
+    "kind": "company-blog",
+    "topics": [
+      "build-review-test",
+      "production-insight"
+    ],
+    "company": "Amazon"
+  },
+  {
+    "id": "aws-developer-blog",
+    "name": "AWS Developer Tools Blog",
+    "url": "https://aws.amazon.com/blogs/developer/",
+    "feed_url": "https://aws.amazon.com/blogs/developer/feed/",
+    "kind": "company-blog",
+    "topics": [
+      "build-review-test",
+      "developer-practice"
+    ],
+    "company": "Amazon"
+  },
+  {
+    "id": "aws-mobile-blog",
+    "name": "AWS Front-End Web & Mobile Blog",
+    "url": "https://aws.amazon.com/blogs/mobile/",
+    "feed_url": "https://aws.amazon.com/blogs/mobile/feed/",
+    "kind": "company-blog",
+    "topics": [
+      "mobile"
+    ],
+    "company": "Amazon"
+  },
+  {
+    "id": "uber-engineering",
+    "name": "Uber Engineering Blog",
+    "url": "https://www.uber.com/blog/engineering/",
+    "feed_url": null,
+    "kind": "company-blog",
+    "topics": [
+      "build-review-test",
+      "developer-practice",
+      "mobile"
+    ],
+    "company": "Uber"
+  },
+  {
+    "id": "airbnb-engineering",
+    "name": "Airbnb Engineering & Data Science",
+    "url": "https://medium.com/airbnb-engineering",
+    "feed_url": "https://medium.com/feed/airbnb-engineering",
+    "kind": "company-blog",
+    "topics": [
+      "build-review-test",
+      "mobile",
+      "production-insight"
+    ],
+    "company": "Airbnb"
+  },
+  {
+    "id": "netflix-techblog",
+    "name": "Netflix TechBlog",
+    "url": "https://netflixtechblog.com/",
+    "feed_url": "https://netflixtechblog.com/feed",
+    "kind": "company-blog",
+    "topics": [
+      "build-review-test",
+      "production-insight"
+    ],
+    "company": "Netflix"
+  },
+  {
+    "id": "stripe-blog",
+    "name": "Stripe Blog",
+    "url": "https://stripe.com/blog",
+    "feed_url": "https://stripe.com/blog/feed.rss",
+    "kind": "company-blog",
+    "topics": [
+      "developer-practice",
+      "scope-design"
+    ],
+    "company": "Stripe"
+  },
+  {
+    "id": "shopify-engineering",
+    "name": "Shopify Engineering",
+    "url": "https://shopify.engineering/",
+    "feed_url": "https://shopify.engineering/blog.atom",
+    "kind": "company-blog",
+    "topics": [
+      "developer-practice",
+      "build-review-test",
+      "mobile"
+    ],
+    "company": "Shopify"
+  },
+  {
+    "id": "pinterest-engineering",
+    "name": "Pinterest Engineering",
+    "url": "https://medium.com/pinterest-engineering",
+    "feed_url": "https://medium.com/feed/pinterest-engineering",
+    "kind": "company-blog",
+    "topics": [
+      "build-review-test",
+      "mobile",
+      "production-insight"
+    ],
+    "company": "Pinterest"
+  },
+  {
+    "id": "doordash-engineering",
+    "name": "DoorDash Engineering",
+    "url": "https://doordash.engineering/",
+    "feed_url": null,
+    "kind": "company-blog",
+    "topics": [
+      "build-review-test",
+      "mobile"
+    ],
+    "company": "DoorDash"
+  },
+  {
+    "id": "instacart-tech",
+    "name": "Instacart Tech",
+    "url": "https://tech.instacart.com/",
+    "feed_url": "https://tech.instacart.com/feed",
+    "kind": "company-blog",
+    "topics": [
+      "build-review-test",
+      "production-insight",
+      "mobile"
+    ],
+    "company": "Instacart"
+  },
+  {
+    "id": "linkedin-engineering",
+    "name": "LinkedIn Engineering",
+    "url": "https://www.linkedin.com/blog/engineering",
+    "feed_url": null,
+    "kind": "company-blog",
+    "topics": [
+      "build-review-test",
+      "developer-practice"
+    ],
+    "company": "LinkedIn"
+  },
+  {
+    "id": "dropbox-tech",
+    "name": "Dropbox Tech",
+    "url": "https://dropbox.tech/",
+    "feed_url": "https://dropbox.tech/feed",
+    "kind": "company-blog",
+    "topics": [
+      "build-review-test",
+      "developer-practice"
+    ],
+    "company": "Dropbox"
+  },
+  {
+    "id": "slack-engineering",
+    "name": "Slack Engineering",
+    "url": "https://slack.engineering/",
+    "feed_url": "https://slack.engineering/feed/",
+    "kind": "company-blog",
+    "topics": [
+      "build-review-test",
+      "mobile"
+    ],
+    "company": "Slack"
+  },
+  {
+    "id": "spotify-engineering",
+    "name": "Spotify Engineering",
+    "url": "https://engineering.atspotify.com/",
+    "feed_url": "https://engineering.atspotify.com/feed/",
+    "kind": "company-blog",
+    "topics": [
+      "developer-practice",
+      "build-review-test",
+      "mobile"
+    ],
+    "company": "Spotify"
+  },
+  {
+    "id": "atlassian-blog",
+    "name": "Atlassian Blog",
+    "url": "https://www.atlassian.com/blog",
+    "feed_url": "https://www.atlassian.com/blog/rss",
+    "kind": "company-blog",
+    "topics": [
+      "scope-design",
+      "developer-practice"
+    ],
+    "company": "Atlassian"
+  },
+  {
+    "id": "figma-blog",
+    "name": "Figma Blog",
+    "url": "https://www.figma.com/blog/",
+    "feed_url": "https://www.figma.com/blog/feed/atom.xml",
+    "kind": "company-blog",
+    "topics": [
+      "scope-design"
+    ],
+    "company": "Figma"
+  },
+  {
+    "id": "linear-changelog",
+    "name": "Linear Changelog",
+    "url": "https://linear.app/changelog",
+    "feed_url": "https://linear.app/rss/changelog.xml",
+    "kind": "vendor-changelog",
+    "topics": [
+      "scope-design",
+      "developer-practice"
+    ],
+    "company": "Linear"
+  },
+  {
+    "id": "datadog-blog",
+    "name": "Datadog Blog",
+    "url": "https://www.datadoghq.com/blog/",
+    "feed_url": "https://www.datadoghq.com/blog/index.xml",
+    "kind": "company-blog",
+    "topics": [
+      "production-insight"
+    ],
+    "company": "Datadog"
+  },
+  {
+    "id": "sentry-blog",
+    "name": "Sentry Blog",
+    "url": "https://blog.sentry.io/",
+    "feed_url": "https://blog.sentry.io/feed.xml",
+    "kind": "company-blog",
+    "topics": [
+      "production-insight",
+      "mobile"
+    ],
+    "company": "Sentry"
+  },
+  {
+    "id": "pagerduty-engineering",
+    "name": "PagerDuty Engineering Blog",
+    "url": "https://www.pagerduty.com/eng/",
+    "feed_url": "https://www.pagerduty.com/eng/feed/",
+    "kind": "company-blog",
+    "topics": [
+      "production-insight"
+    ],
+    "company": "PagerDuty"
+  },
+  {
+    "id": "incident-io-blog",
+    "name": "incident.io Blog",
+    "url": "https://incident.io/blog",
+    "feed_url": null,
+    "kind": "company-blog",
+    "topics": [
+      "production-insight"
+    ],
+    "company": "incident.io"
+  },
+  {
+    "id": "honeycomb-blog",
+    "name": "Honeycomb Blog",
+    "url": "https://www.honeycomb.io/blog",
+    "feed_url": "https://www.honeycomb.io/feed",
+    "kind": "company-blog",
+    "topics": [
+      "production-insight"
+    ],
+    "company": "Honeycomb"
+  },
+  {
+    "id": "embrace-blog",
+    "name": "Embrace Blog",
+    "url": "https://embrace.io/blog/",
+    "feed_url": "https://embrace.io/feed/",
+    "kind": "company-blog",
+    "topics": [
+      "production-insight",
+      "mobile"
+    ],
+    "company": "Embrace"
+  },
+  {
+    "id": "launchdarkly-blog",
+    "name": "LaunchDarkly Blog",
+    "url": "https://launchdarkly.com/blog/",
+    "feed_url": "https://launchdarkly.com/blog/feed/",
+    "kind": "company-blog",
+    "topics": [
+      "production-insight",
+      "build-review-test"
+    ],
+    "company": "LaunchDarkly"
+  },
+  {
+    "id": "amplitude-blog",
+    "name": "Amplitude Blog",
+    "url": "https://amplitude.com/blog",
+    "feed_url": null,
+    "kind": "company-blog",
+    "topics": [
+      "production-insight"
+    ],
+    "company": "Amplitude"
+  },
+  {
+    "id": "statsig-blog",
+    "name": "Statsig Blog",
+    "url": "https://www.statsig.com/blog",
+    "feed_url": "https://blog.statsig.com/feed",
+    "kind": "company-blog",
+    "topics": [
+      "production-insight"
+    ],
+    "company": "Statsig"
+  },
+  {
+    "id": "claude-code-releases",
+    "name": "Claude Code releases",
+    "url": "https://github.com/anthropics/claude-code/releases",
+    "feed_url": "https://github.com/anthropics/claude-code/releases.atom",
+    "kind": "vendor-changelog",
+    "topics": [
+      "build-review-test",
+      "developer-practice"
+    ],
+    "company": "Anthropic",
+    "topical": true
+  },
+  {
+    "id": "anthropic-engineering",
+    "name": "Anthropic Engineering",
+    "url": "https://www.anthropic.com/engineering",
+    "feed_url": null,
+    "kind": "company-blog",
+    "topics": [
+      "developer-practice",
+      "build-review-test"
+    ],
+    "company": "Anthropic"
+  },
+  {
+    "id": "anthropic-news",
+    "name": "Anthropic News",
+    "url": "https://www.anthropic.com/news",
+    "feed_url": null,
+    "kind": "company-blog",
+    "topics": [
+      "developer-practice"
+    ],
+    "company": "Anthropic"
+  },
+  {
+    "id": "cursor-changelog",
+    "name": "Cursor Changelog",
+    "url": "https://cursor.com/changelog",
+    "feed_url": "https://www.cursor.com/changelog/rss.xml",
+    "kind": "vendor-changelog",
+    "topics": [
+      "build-review-test",
+      "developer-practice"
+    ],
+    "company": "Cursor",
+    "topical": true
+  },
+  {
+    "id": "openai-codex-releases",
+    "name": "OpenAI Codex releases",
+    "url": "https://github.com/openai/codex/releases",
+    "feed_url": "https://github.com/openai/codex/releases.atom",
+    "kind": "vendor-changelog",
+    "topics": [
+      "build-review-test",
+      "developer-practice"
+    ],
+    "company": "OpenAI",
+    "topical": true
+  },
+  {
+    "id": "jetbrains-ai-blog",
+    "name": "JetBrains AI Blog",
+    "url": "https://blog.jetbrains.com/ai/",
+    "feed_url": "https://blog.jetbrains.com/ai/feed/",
+    "kind": "company-blog",
+    "topics": [
+      "build-review-test",
+      "developer-practice"
+    ],
+    "company": "JetBrains"
+  },
+  {
+    "id": "expo-changelog",
+    "name": "Expo Changelog",
+    "url": "https://expo.dev/changelog",
+    "feed_url": "https://expo.dev/changelog/rss.xml",
+    "kind": "vendor-changelog",
+    "topics": [
+      "mobile"
+    ],
+    "company": "Expo",
+    "topical": true
+  },
+  {
+    "id": "bitrise-blog",
+    "name": "Bitrise Blog",
+    "url": "https://bitrise.io/blog",
+    "feed_url": "https://bitrise.io/blog/rss.xml",
+    "kind": "company-blog",
+    "topics": [
+      "mobile",
+      "build-review-test"
+    ],
+    "company": "Bitrise"
+  },
+  {
+    "id": "apple-developer-news",
+    "name": "Apple Developer News",
+    "url": "https://developer.apple.com/news/",
+    "feed_url": "https://developer.apple.com/news/rss/news.rss",
+    "kind": "vendor-changelog",
+    "topics": [
+      "mobile"
+    ],
+    "company": "Apple"
+  },
+  {
+    "id": "pragmatic-engineer",
+    "name": "The Pragmatic Engineer",
+    "url": "https://newsletter.pragmaticengineer.com/",
+    "feed_url": "https://newsletter.pragmaticengineer.com/feed",
+    "kind": "newsletter",
+    "topics": [
+      "developer-practice",
+      "build-review-test"
+    ],
+    "company": null
+  },
+  {
+    "id": "lennys-newsletter",
+    "name": "Lenny's Newsletter",
+    "url": "https://www.lennysnewsletter.com/",
+    "feed_url": "https://www.lennysnewsletter.com/feed",
+    "kind": "newsletter",
+    "topics": [
+      "scope-design",
+      "production-insight"
+    ],
+    "company": null
+  },
+  {
+    "id": "latent-space",
+    "name": "Latent Space",
+    "url": "https://www.latent.space/",
+    "feed_url": "https://www.latent.space/feed",
+    "kind": "newsletter",
+    "topics": [
+      "developer-practice",
+      "build-review-test"
+    ],
+    "company": null
+  },
+  {
+    "id": "simon-willison",
+    "name": "Simon Willison's Weblog",
+    "url": "https://simonwillison.net/",
+    "feed_url": "https://simonwillison.net/atom/everything/",
+    "kind": "newsletter",
+    "topics": [
+      "developer-practice",
+      "build-review-test"
+    ],
+    "company": null
+  },
+  {
+    "id": "addy-osmani",
+    "name": "Elevate (Addy Osmani)",
+    "url": "https://addyo.substack.com/",
+    "feed_url": "https://addyo.substack.com/feed",
+    "kind": "newsletter",
+    "topics": [
+      "developer-practice",
+      "build-review-test"
+    ],
+    "company": null
+  },
+  {
+    "id": "bytebytego",
+    "name": "ByteByteGo Newsletter",
+    "url": "https://blog.bytebytego.com/",
+    "feed_url": "https://blog.bytebytego.com/feed",
+    "kind": "newsletter",
+    "topics": [
+      "build-review-test",
+      "production-insight"
+    ],
+    "company": null
+  },
+  {
+    "id": "metr study",
+    "name": "METR",
+    "url": "https://metr.org/",
+    "feed_url": "https://metr.org/feed.xml",
+    "kind": "research",
+    "topics": [
+      "developer-practice"
+    ],
+    "company": null
+  },
+  {
+    "id": "dora",
+    "name": "DORA research",
+    "url": "https://dora.dev/research/",
+    "feed_url": null,
+    "kind": "research",
+    "topics": [
+      "developer-practice"
+    ],
+    "company": "Google"
+  },
+  {
+    "id": "stackoverflow-blog",
+    "name": "Stack Overflow Blog",
+    "url": "https://stackoverflow.blog/",
+    "feed_url": "https://stackoverflow.blog/feed/",
+    "kind": "company-blog",
+    "topics": [
+      "developer-practice"
+    ],
+    "company": "Stack Overflow"
+  },
+  {
+    "id": "infoq",
+    "name": "InfoQ",
+    "url": "https://www.infoq.com/",
+    "feed_url": "https://feed.infoq.com/",
+    "kind": "newsletter",
+    "topics": [
+      "developer-practice",
+      "build-review-test"
+    ],
+    "company": null
+  }
+]
