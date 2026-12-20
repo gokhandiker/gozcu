@@ -78,7 +78,20 @@ Argument: `$ARGUMENTS` — the question, optionally with `--days N`. If the ques
 
 8. **Close.** `GZ run-close --run <run_id>`. Deep runs do not change `last_scan`.
 
-9. **Reply** in the configured language: 4–5 sentences answering the question as far as the evidence goes, noting how strong the evidence is (company claims vs independent), then the report path on its own line.
+9. **Publish the news page.** `GZ publish --plan --run <run_id>` → keep `language`, `run_language`, `report`, `notes`, `page_json`. ONE `Agent` call, `subagent_type: "gozcu:editor"`:
+
+   ```
+   Build the news page for run <run_id>.
+   Mode: deep
+   Page language: <language>   (report language: <run_language>; translate if they differ)
+   Write only: <page_json>
+   Input files (read exactly these, nothing else):
+   - <report>
+   ```
+
+   Then `GZ publish --run <run_id> --open`. If it exits 1 with `problems`, send them to the editor ONCE (`SendMessage` to the same editor, or a fresh `gozcu:editor` call with the same brief plus the problems and "fix only these entries, keep the rest"), then publish again. If it still fails, say that the page could not be built and why, and give the report path only.
+
+10. **Reply** in the configured language: 4–5 sentences answering the question as far as the evidence goes, noting how strong the evidence is (company claims vs independent), then the published page path and the report path, each on its own line.
 
 ## Rules
 

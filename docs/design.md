@@ -21,9 +21,12 @@ gozcu/                              (this repository)
   skills/scan/SKILL.md              /gozcu:scan
   skills/deep/SKILL.md              /gozcu:deep
   skills/config/SKILL.md            /gozcu:config
+  skills/publish/SKILL.md           /gozcu:publish
   agents/researcher.md              gozcu:researcher
   agents/writer.md                  gozcu:writer
+  agents/editor.md                  gozcu:editor
   tools/gozcu.py                    CLI, stdlib only, Python >= 3.10
+  tools/page.css                    news page stylesheet, inlined by `publish`
   tools/test_gozcu.py               unittest, no network
   tools/fixtures/                   feed fixtures for tests
   defaults/config.json
@@ -46,7 +49,11 @@ gozcu/                              (this repository)
     notes/<topic or angle>.md       researcher notes
     claims/<topic or angle>.jsonl   researcher claims, one file per researcher
     report.md
+    page.<lang>.json                news page content written by gozcu:editor
+    page.<lang>.html                rendered news page
   reports/<run_id>.md               copy of each finished report
+  reports/<run_id>.html             published news page (<run_id>.<lang>.html when lang differs from the run language)
+  reports/archive.js                past editions per language, read by every page's sidebar
 ```
 
 Skills and agents call the tool as `python3 "${CLAUDE_PLUGIN_ROOT}/tools/gozcu.py" <command>`.
@@ -149,6 +156,7 @@ All commands print JSON to stdout on success (exit 0) and a plain-English error 
 | `ledger import --file PATH --run ID` | Same validation and merge for an arbitrary jsonl file (used for seeding). |
 | `ledger show --run ID` | Print markdown: every ledger claim with `run == ID`, then the older claims they supersede or dispute with their current status. Line format `- c-xxxxxxxx [label] Company: claim (figure) — url (published) {status}`; `(figure)` is omitted when null, `published` is `n/a` when unknown. Replaces reading `ledger.jsonl` directly. |
 | `check --run ID` | Validate `report.md` (see below). Prints `{"ok": bool, "problems": [...]}`; exit 1 if not ok. |
+| `publish [--run ID] [--lang en\|tr] [--plan] [--open]` | Default run: the last id in `state.runs`; default language: config `language`. `--plan` prints `run_id`, `mode`, `language`, `run_language`, `report`, `notes`, `page_json`, `page_html`, `published` and stops. Otherwise: requires `check` to pass, reads `runs/<id>/page.<lang>.json`, validates it (see News page) and on success writes `page.<lang>.html` and the copy under `reports/`; `--open` opens the copy in the default browser. Prints `{"ok", "run_id", "language", "page_html", "published", "opened"}`; exit 1 with `{"ok": false, "problems": [{"path", "message"}]}`. |
 | `run-close --run ID` | Requires `check` to pass. Copy report to `reports/<run_id>.md`; append run id to `state.runs`; for scan mode without `--days`: if the scan covered all topics set `state.last_scan` = run `until`, otherwise (partial) set `state.topic_last_scan[topic]` = `until` for each covered topic. A scan with `--days` changes neither. Deep mode changes neither. Prints paths and the resulting `last_scan` and `topic_last_scan`. |
 
 `--run` values (every command, and `ledger import --run`) must match `^[0-9a-z][0-9a-z-]*$`, otherwise exit 2. Claims and candidates files are read with `errors="replace"`; unreadable or malformed lines become `invalid` entries (or a check problem), never a traceback.
@@ -178,6 +186,38 @@ Source label tags in report text:
 4. Scan mode: "Changed or invalidated claims" section is either non-empty with ledger ids (`c-xxxxxxxx`) or contains the single line `None.` / `Yok.`. If the ledger holds claims with `run == ID` and a non-null `supersedes`, `None.`/`Yok.` is invalid and every one of those `supersedes` ids must appear in the section; the problem lists the missing ids.
 5. No line contains text from the `profile.md` file's lines marked private (lines matching `^\s*(?:[-*+]\s+)?private:\s*(.+)`, case-insensitive, so `private: x` and `- private: x` both work; the captured text is protected).
 
+## News page: `page.<lang>.json` and `publish`
+
+`gozcu:editor` turns `report.md` into page content; `publish` validates and renders it with a fixed template (`tools/page.css` inlined, all text HTML-escaped, links only from validated URLs). Schema (all strings plain text):
+
+```json
+{
+  "language": "en|tr",
+  "brief": "…",
+  "lead": {"kicker", "headline", "dek"?, "note"?, "paragraphs": [..], "bullets"?: [..],
+           "stats"?: [{"value", "caption"}], "source": {"title", "url", "date"?}, "label"} | null,
+  "stories": [same shape as lead],
+  "implications": {"note"?, "items": [{"text", "label"?}]},
+  "corrections": [{"old_id", "new_id"?, "kind": "superseded|disputed", "old", "new",
+                   "old_source"?: {"title", "url"}, "new_source": {"title", "url"}, "label"}],
+  "watch": [{"title", "text"}],
+  "quiet": [{"title", "text"}],
+  "sources": [{"title", "url", "label", "date"?}]
+}
+```
+
+`publish` validation:
+1. Shape: required fields, plain text (no HTML tags), length caps, at most 8 stories, 4 stats per story, 6 implications.
+2. `language` equals the page language; `label` ∈ company, vendor, independent, unverified; `date` is `YYYY-MM-DD` or null.
+3. Every URL appears in `report.md`.
+4. Every figure (same definition as check rule 2) appears in `report.md`. Numbers are compared without separators, so `156.3k` matches `156,3 bin`; the whole part of a decimal is also accepted (`156k`). Quiet-desk text has no figures. An implication with a figure needs a label.
+5. Scan mode: every id this run supersedes or disputes appears as a `corrections[].old_id`.
+6. No text from `private:` lines of `profile.md`.
+
+Past editions: every page has a sidebar that lists the finished runs that have a published page, newest first, in the page language (a run without one falls back to its page in the other language, marked with the language code). The list is rendered into the page and, in the browser, replaced from `reports/archive.js`, which `publish` rewrites each time, so older pages also show newer editions without being re-rendered.
+
+Page language comes from config (or `--lang`); when it differs from the run language the editor translates. Turkish pages and reports keep established software terms in English (merge, code review, review agent, shadow mode, flaky test, test suite, repo, star, release, changelog …).
+
 ## Run flow
 
 **scan** (`/gozcu:scan [topic ...] [--days N]`)
@@ -187,7 +227,9 @@ Source label tags in report text:
 4. `ledger merge --run`. If invalid lines are reported, send them back to the owning researcher once.
 5. Spawn `gozcu:writer` with run dir, mode, language, profile path, ledger ids touched in this run.
 6. `check --run`. On failure, send problems to the writer once; re-check.
-7. `run-close --run`. Reply in the configured language: 4–5 sentences plus the report path.
+7. `run-close --run`.
+8. `publish --plan`, spawn `gozcu:editor` with the report, notes and `page_json`, then `publish --open`. On failure, send problems to the editor once; re-publish.
+9. Reply in the configured language: 4–5 sentences plus the page path and the report path.
 
 **deep** (`/gozcu:deep <question>`): same, except the coordinator splits the question into 3–5 angles (ids are slugs), researchers are per angle, and `last_scan` is not changed.
 
@@ -195,6 +237,7 @@ Source label tags in report text:
 
 - `gozcu:researcher` — model `sonnet`. Tools: WebSearch, WebFetch, Read, Write. Writes only its two output files. Notes in English using: Takeaway, Findings (each with URL, label, date), Inferences, Gaps. Target ~20 tool calls.
 - `gozcu:writer` — model `opus`. Tools: Read, Write. Writes only `report.md`, in the run language, following the format above.
+- `gozcu:editor` — model `sonnet`. Tools: Read, Write. Writes only `page.<lang>.json` from `report.md` (and notes, for quiet desks), in the page language.
 
 ## Privacy
 

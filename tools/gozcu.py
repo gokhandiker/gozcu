@@ -11,6 +11,7 @@ import concurrent.futures
 import datetime as dt
 import email.utils
 import hashlib
+import html
 import json
 import os
 import re
@@ -21,7 +22,7 @@ import xml.etree.ElementTree as ET
 from pathlib import Path
 from urllib.parse import urlsplit, urlunsplit
 
-USER_AGENT = "gozcu/0.1 (+https://github.com/gokhandiker/gozcu)"
+USER_AGENT = "gozcu/0.2 (+https://github.com/gokhandiker/gozcu)"
 DEFAULTS_DIR = Path(__file__).resolve().parent.parent / "defaults"
 DEFAULT_CONFIG = {
     "language": "en",
@@ -925,6 +926,592 @@ def cmd_run_close(args):
     return 0
 
 
+# ---------------------------------------------------------------- publish
+
+PAGE_CSS = Path(__file__).resolve().parent / "page.css"
+PAGE_LIMITS = {"stories": 8, "stats": 4, "watch": 10, "quiet": 8, "implications": 6,
+               "paragraphs": 8, "bullets": 8, "sources": 40, "corrections": 20}
+PAGE_TEXT = {
+    "en": {
+        "tagline": "How tech companies use AI across the product lifecycle",
+        "edition": {"scan": "Scan edition", "deep": "Deep dive"},
+        "window": "Window", "brief": "In brief", "via": "Via",
+        "implications": "What it means for you", "corrections": "Corrections & updates",
+        "watch": {"scan": "Watch list", "deep": "Open questions"},
+        "quiet": "Quiet desks", "sources": "Sources", "old": "Old", "new": "New",
+        "status": {"superseded": "superseded", "disputed": "disputed"},
+        "nothing": "Nothing new in this window.",
+        "footer": "{n} new claims · {s} superseded · {d} disputed",
+        "source_report": "Source report",
+        "archive": "Past editions", "this_edition": "this edition",
+        "archive_empty": "No earlier editions yet.",
+        "months": ["January", "February", "March", "April", "May", "June", "July",
+                   "August", "September", "October", "November", "December"],
+        "days": ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"],
+        "date": "{day} {month} {year}", "dated": "{weekday}, {day} {month} {year}",
+    },
+    "tr": {
+        "tagline": "Teknoloji şirketleri ürün geliştirmenin her aşamasında yapay zekâyı nasıl kullanıyor",
+        "edition": {"scan": "Tarama sayısı", "deep": "Derin inceleme"},
+        "window": "Pencere", "brief": "Kısaca", "via": "Kaynak:",
+        "implications": "Senin için ne anlama geliyor", "corrections": "Düzeltmeler ve güncellemeler",
+        "watch": {"scan": "İzleme listesi", "deep": "Açık sorular"},
+        "quiet": "Sakin masalar", "sources": "Kaynaklar", "old": "Eski", "new": "Yeni",
+        "status": {"superseded": "superseded", "disputed": "disputed"},
+        "nothing": "Bu pencerede yeni bir şey yok.",
+        "footer": "{n} yeni iddia · {s} superseded · {d} disputed",
+        "source_report": "Kaynak rapor",
+        "archive": "Önceki sayılar", "this_edition": "bu sayı",
+        "archive_empty": "Henüz önceki sayı yok.",
+        "months": ["Ocak", "Şubat", "Mart", "Nisan", "Mayıs", "Haziran", "Temmuz",
+                   "Ağustos", "Eylül", "Ekim", "Kasım", "Aralık"],
+        "days": ["Pazartesi", "Salı", "Çarşamba", "Perşembe", "Cuma", "Cumartesi", "Pazar"],
+        "date": "{day} {month} {year}", "dated": "{day} {month} {year}, {weekday}",
+    },
+}
+LABEL_BADGE = {"company": "co", "vendor": "co", "independent": "ind", "unverified": "unv"}
+PAGE_NUM = re.compile(r"(?<![\w.])\d+(?:[.,]\d+)*")
+
+
+def page_label_text(lang, label):
+    return TAGS[lang][LABELS.index(label)].strip("[]")
+
+
+def fmt_date(lang, iso, weekday=False):
+    d = dt.date.fromisoformat(iso)
+    t = PAGE_TEXT[lang]
+    pattern = t["dated"] if weekday else t["date"]
+    return pattern.format(day=d.day, month=t["months"][d.month - 1], year=d.year,
+                          weekday=t["days"][d.weekday()])
+
+
+def num_key(tok):
+    return re.sub(r"[.,]", "", tok).lstrip("0") or "0"
+
+
+def report_numbers(text):
+    """Normalized numbers in the report; separators are dropped so 156.3k matches 156,3 bin."""
+    t = re.sub(r"https?://[^\s)>\]]+", " ", text)
+    keys = set()
+    for tok in re.findall(r"\d+(?:[.,]\d+)*", t):
+        keys.add(num_key(tok))
+        keys.add(num_key(re.split(r"[.,]", tok)[0]))      # rounded form: 156.3 -> 156
+    return keys
+
+
+def page_figures(text):
+    """Numbers in a page string that count as figures (same idea as has_figure)."""
+    if not has_figure(text):
+        return []
+    t = strip_noise(text)
+    out = []
+    for m in PAGE_NUM.finditer(t):
+        tok = m.group()
+        if re.fullmatch(r"(?:199\d|20\d\d)", tok):
+            continue
+        before, after = t[max(0, m.start() - 2):m.start()], t[m.end():m.end() + 2]
+        if len(re.sub(r"\D", "", tok)) >= 2 or "%" in before or re.match(r"\s?[%×x]", after):
+            out.append(tok)
+    return out
+
+
+def page_paths(run, run_dir, lang):
+    page_json = run_dir / f"page.{lang}.json"
+    html_name = f"{run['run_id']}.html" if lang == run.get("language", "en") else f"{run['run_id']}.{lang}.html"
+    return {"page_json": page_json, "page_html": run_dir / f"page.{lang}.html",
+            "published": home() / "reports" / html_name}
+
+
+def validate_page(page, run, run_dir, lang):
+    problems = []
+
+    def add(path, msg):
+        problems.append({"path": path, "message": msg})
+
+    if not isinstance(page, dict):
+        add("$", "page must be a JSON object")
+        return problems
+    report_text = (run_dir / "report.md").read_text(encoding="utf-8", errors="replace")
+    report_urls = {norm_url(u) for u in re.findall(r"https?://[^\s)>\]]+", report_text)}
+    numbers = report_numbers(report_text)
+    secrets = []
+    profile = home() / "profile.md"
+    if profile.is_file():
+        for l in profile.read_text(encoding="utf-8", errors="replace").splitlines():
+            m = PRIVATE_RE.match(l)
+            if m and m.group(1).strip():
+                secrets.append(m.group(1).strip().lower())
+
+    def text(obj, key, path, required=True, maxlen=600, figures_need_label=None):
+        v = obj.get(key) if isinstance(obj, dict) else None
+        if v is None or (isinstance(v, str) and not v.strip()):
+            if required:
+                add(f"{path}.{key}", "missing or empty")
+            return ""
+        if not isinstance(v, str):
+            add(f"{path}.{key}", "must be a string")
+            return ""
+        if len(v) > maxlen:
+            add(f"{path}.{key}", f"longer than {maxlen} characters")
+        if "<" in v and re.search(r"<[a-zA-Z/!]", v):
+            add(f"{path}.{key}", "must be plain text, no HTML")
+        for tok in page_figures(v):
+            if num_key(tok) not in numbers:
+                add(f"{path}.{key}", f"figure '{tok}' does not appear in report.md")
+        if figures_need_label is False and page_figures(v):
+            add(f"{path}.{key}", "contains a figure but the item has no label")
+        if any(s in v.lower() for s in secrets):
+            add(f"{path}.{key}", "contains text marked private in profile.md")
+        return v
+
+    def label(obj, path, required=True):
+        v = obj.get("label") if isinstance(obj, dict) else None
+        if v is None and not required:
+            return None
+        if v not in LABELS:
+            add(f"{path}.label", f"must be one of {', '.join(LABELS)}")
+            return None
+        return v
+
+    def url_obj(obj, key, path, required=True):
+        v = obj.get(key) if isinstance(obj, dict) else None
+        if v is None:
+            if required:
+                add(f"{path}.{key}", "missing")
+            return
+        if not isinstance(v, dict):
+            add(f"{path}.{key}", "must be an object with title and url")
+            return
+        text(v, "title", f"{path}.{key}", maxlen=200)
+        u = v.get("url")
+        if not isinstance(u, str) or not re.match(r"https?://\S+$", u.strip()):
+            add(f"{path}.{key}.url", "must be an http(s) URL")
+        elif norm_url(u) not in report_urls:
+            add(f"{path}.{key}.url", f"URL does not appear in report.md: {u}")
+        d = v.get("date")
+        if d is not None and not valid_date(d):
+            add(f"{path}.{key}.date", "must be YYYY-MM-DD or null")
+
+    def items(key, path=None, required=False):
+        v = page.get(key)
+        path = path or key
+        if v is None:
+            if required:
+                add(path, "missing")
+            return []
+        if not isinstance(v, list):
+            add(path, "must be a list")
+            return []
+        if len(v) > PAGE_LIMITS.get(key, 20):
+            add(path, f"more than {PAGE_LIMITS.get(key, 20)} entries")
+        return v
+
+    def str_list(obj, key, path):
+        v = obj.get(key, [])
+        if not isinstance(v, list):
+            add(f"{path}.{key}", "must be a list of strings")
+            return
+        if len(v) > PAGE_LIMITS.get(key, 8):
+            add(f"{path}.{key}", f"more than {PAGE_LIMITS.get(key, 8)} entries")
+        for i, s in enumerate(v):
+            text({"x": s}, "x", f"{path}.{key}[{i}]", maxlen=900)
+
+    def story(obj, path):
+        if not isinstance(obj, dict):
+            add(path, "must be an object")
+            return
+        text(obj, "kicker", path, maxlen=80)
+        text(obj, "headline", path, maxlen=160)
+        text(obj, "dek", path, required=False, maxlen=300)
+        text(obj, "note", path, required=False, maxlen=200)
+        if not obj.get("paragraphs"):
+            add(f"{path}.paragraphs", "needs at least one paragraph")
+        str_list(obj, "paragraphs", path)
+        str_list(obj, "bullets", path)
+        stats = obj.get("stats", [])
+        if not isinstance(stats, list) or len(stats) > PAGE_LIMITS["stats"]:
+            add(f"{path}.stats", f"must be a list of at most {PAGE_LIMITS['stats']} entries")
+            stats = []
+        for i, s in enumerate(stats):
+            text(s, "value", f"{path}.stats[{i}]", maxlen=24)
+            text(s, "caption", f"{path}.stats[{i}]", maxlen=80)
+        url_obj(obj, "source", path)
+        label(obj, path)
+
+    if page.get("language") != lang:
+        add("language", f"must be '{lang}'")
+    text(page, "brief", "$", maxlen=900)
+    lead = page.get("lead")
+    stories = items("stories")
+    if lead is None:
+        if stories:
+            add("lead", "missing while stories are present; the first story should be the lead")
+    else:
+        story(lead, "lead")
+    for i, s in enumerate(stories):
+        story(s, f"stories[{i}]")
+
+    imp = page.get("implications")
+    if imp is not None:
+        if not isinstance(imp, dict):
+            add("implications", "must be an object with note and items")
+        else:
+            text(imp, "note", "implications", required=False, maxlen=300)
+            lst = imp.get("items", [])
+            if not isinstance(lst, list) or len(lst) > PAGE_LIMITS["implications"]:
+                add("implications.items", f"must be a list of at most {PAGE_LIMITS['implications']} entries")
+                lst = []
+            for i, it in enumerate(lst):
+                lab = label(it, f"implications.items[{i}]", required=False)
+                text(it, "text", f"implications.items[{i}]", maxlen=900,
+                     figures_need_label=None if lab else False)
+
+    needed = []
+    if run["mode"] == "scan":
+        needed = sorted({c["supersedes"] for c in read_ledger()
+                         if c.get("run") == run["run_id"] and isinstance(c.get("supersedes"), str)})
+    corr = items("corrections")
+    seen = set()
+    for i, c in enumerate(corr):
+        path = f"corrections[{i}]"
+        if not isinstance(c, dict):
+            add(path, "must be an object")
+            continue
+        oid = c.get("old_id")
+        if not isinstance(oid, str) or not re.fullmatch(r"c-[0-9a-f]{8}", oid):
+            add(f"{path}.old_id", "must be a ledger id c-xxxxxxxx")
+        else:
+            seen.add(oid)
+        nid = c.get("new_id")
+        if nid is not None and (not isinstance(nid, str) or not re.fullmatch(r"c-[0-9a-f]{8}", nid)):
+            add(f"{path}.new_id", "must be a ledger id c-xxxxxxxx or null")
+        if c.get("kind") not in ("superseded", "disputed"):
+            add(f"{path}.kind", "must be superseded or disputed")
+        text(c, "old", path, maxlen=600)
+        text(c, "new", path, maxlen=600)
+        url_obj(c, "old_source", path, required=False)
+        url_obj(c, "new_source", path)
+        label(c, path)
+    missing = [cid for cid in needed if cid not in seen]
+    if missing:
+        add("corrections", f"missing superseded or disputed ids: {', '.join(missing)}")
+
+    for key in ("watch", "quiet"):
+        for i, it in enumerate(items(key)):
+            text(it, "title", f"{key}[{i}]", maxlen=120)
+            body = text(it, "text", f"{key}[{i}]", maxlen=600)
+            if key == "quiet" and page_figures(body):
+                add(f"quiet[{i}].text", "quiet desks must not contain figures")
+    for i, s in enumerate(items("sources", required=True)):
+        url_obj({"s": s}, "s", f"sources[{i}]")
+        label(s, f"sources[{i}]")
+    return problems
+
+
+def _esc(s):
+    return html.escape(s or "", quote=True)
+
+
+def _badge(lang, label):
+    if not label:
+        return ""
+    return f'<span class="badge {LABEL_BADGE[label]}">{_esc(page_label_text(lang, label))}</span>'
+
+
+def _link(src):
+    return f'<a href="{_esc(src["url"].strip())}">{_esc(src["title"])}</a>'
+
+
+def render_page(page, run, lang, counts, archive=None):
+    t = PAGE_TEXT[lang]
+    mode = run["mode"]
+    out = []
+    w = out.append
+    title = f"gözcü — {fmt_date(lang, run['until'])}"
+    w("<!DOCTYPE html>")
+    w(f'<html lang="{lang}">\n<head>\n<meta charset="utf-8">')
+    w('<meta name="viewport" content="width=device-width, initial-scale=1">')
+    w(f"<title>{_esc(title)}</title>")
+    w("<style>\n" + PAGE_CSS.read_text(encoding="utf-8") + "</style>\n</head>\n<body>\n<div class=\"shell\">")
+    w(render_archive(archive or [], run["run_id"], lang))
+    w('<div class="page">')
+    window = f"{fmt_date(lang, run['since'])} – {fmt_date(lang, run['until'])}"
+    w('<div class="topline">'
+      f"<span>{_esc(fmt_date(lang, run['until'], weekday=True))}</span>"
+      f"<span>{_esc(t['window'])}: {_esc(window)}</span>"
+      f"<span>{_esc(t['edition'][mode])}</span></div>")
+    w(f'<header class="masthead"><h1>gözcü</h1><p class="tag">{_esc(t["tagline"])}</p>')
+    if mode == "deep" and run.get("question"):
+        w(f'<p class="question">{_esc(run["question"])}</p>')
+    w("</header>")
+
+    lead = page.get("lead")
+    stories = page.get("stories") or []
+    nav = []
+    if lead:
+        nav.append(("lead", lead["kicker"].split("·")[0].strip(), ""))
+    for i, s in enumerate(stories):
+        nav.append((f"story-{i}", s["kicker"].split("·")[0].strip(), ""))
+    if page.get("quiet"):
+        nav.append(("quiet", t["quiet"], "quiet"))
+    if page.get("corrections"):
+        nav.append(("corrections", t["corrections"], ""))
+    if page.get("watch"):
+        nav.append(("watch", t["watch"][mode], ""))
+    seen_nav, links = set(), []
+    for anchor, label_text, cls in nav:
+        if label_text in seen_nav:
+            continue
+        seen_nav.add(label_text)
+        c = f' class="{cls}"' if cls else ""
+        links.append(f'<a href="#{anchor}"{c}>{_esc(label_text)}</a>')
+    w('<nav class="sections">' + "".join(links) + "</nav>")
+    w(f'<div class="brief"><strong>{_esc(t["brief"])}</strong> {_esc(page["brief"])}</div>')
+
+    def source_line(s):
+        date = f" · {_esc(fmt_date(lang, s['source']['date']))}" if s["source"].get("date") else ""
+        return f'<p class="src">{_link(s["source"])}{date} {_badge(lang, s["label"])}</p>'
+
+    def side_story(s, anchor):
+        parts = [f'<div class="story" id="{anchor}"><div class="kicker">{_esc(s["kicker"])}</div>',
+                 f'<h3>{_esc(s["headline"])}</h3>']
+        if s.get("dek"):
+            parts.append(f"<p><em>{_esc(s['dek'])}</em></p>")
+        paras = s.get("paragraphs") or []
+        parts.append("".join(f"<p>{_esc(p)}</p>" for p in paras[:1]))
+        if s.get("bullets"):
+            parts.append("<ul>" + "".join(f"<li>{_esc(b)}</li>" for b in s["bullets"]) + "</ul>")
+        parts.append("".join(f"<p>{_esc(p)}</p>" for p in paras[1:]))
+        if s.get("stats"):
+            parts.append('<div class="stats">' + "".join(
+                f'<div class="stat"><div class="n">{_esc(x["value"])}</div><div class="l">{_esc(x["caption"])}</div></div>'
+                for x in s["stats"]) + "</div>")
+        parts.append(source_line(s) + "</div>")
+        return "".join(parts)
+
+    if lead:
+        w('<div class="front"><article class="lead" id="lead">')
+        w(f'<div class="kicker">{_esc(lead["kicker"])}</div><h2>{_esc(lead["headline"])}</h2>')
+        if lead.get("dek"):
+            w(f'<p class="dek">{_esc(lead["dek"])}</p>')
+        date = f", {_esc(fmt_date(lang, lead['source']['date']))}" if lead["source"].get("date") else ""
+        note = f"<span>{_esc(lead['note'])}</span>" if lead.get("note") else ""
+        w(f'<div class="byline"><span>{_esc(t["via"])} {_link(lead["source"])}{date}</span>'
+          f"{_badge(lang, lead['label'])}{note}</div>")
+        w('<div class="body">' + "".join(f"<p>{_esc(p)}</p>" for p in lead["paragraphs"]) + "</div>")
+        if lead.get("bullets"):
+            w("<ul>" + "".join(f"<li>{_esc(b)}</li>" for b in lead["bullets"]) + "</ul>")
+        if lead.get("stats"):
+            w('<div class="stats">' + "".join(
+                f'<div class="stat"><div class="n">{_esc(x["value"])}</div><div class="l">{_esc(x["caption"])}</div></div>'
+                for x in lead["stats"]) + "</div>")
+        w("</article>")
+        w('<aside class="side">' + "".join(side_story(s, f"story-{i}") for i, s in enumerate(stories)) + "</aside>")
+        w("</div>")
+    else:
+        w(f'<p class="nothing">{_esc(t["nothing"])}</p>')
+
+    imp = page.get("implications") or {}
+    corr = page.get("corrections") or []
+    watch = page.get("watch") or []
+    if imp.get("items") or corr or watch:
+        w('<div class="lower"><section>')
+        if imp.get("items"):
+            w(f"<h2>{_esc(t['implications'])}</h2>")
+            if imp.get("note"):
+                w(f'<p class="note">{_esc(imp["note"])}</p>')
+            w("<ol>" + "".join(f"<li>{_esc(it['text'])} {_badge(lang, it.get('label'))}</li>"
+                               for it in imp["items"]) + "</ol>")
+        w("</section><section>")
+        if corr:
+            w(f'<h2 id="corrections">{_esc(t["corrections"])}</h2>')
+            for c in corr:
+                ids = c["old_id"] + (f" → {c['new_id']}" if c.get("new_id") else "")
+                srcs = (_link(c["old_source"]) + " → " if c.get("old_source") else "") + _link(c["new_source"])
+                w('<div class="correction">'
+                  f'<span class="id">{_esc(ids)} · {_esc(t["status"][c["kind"]])}</span>'
+                  f'<div class="row"><b>{_esc(t["old"])}</b><span class="old">{_esc(c["old"])}</span>'
+                  f'<b>{_esc(t["new"])}</b><span>{_esc(c["new"])}</span></div>'
+                  f'<p class="src" style="margin-top:10px">{srcs} {_badge(lang, c["label"])}</p></div>')
+        if watch:
+            style = ' style="margin-top:22px"' if corr else ""
+            w(f'<h2 id="watch"{style}>{_esc(t["watch"][mode])}</h2><ul>')
+            w("".join(f"<li><b>{_esc(it['title'])}:</b> {_esc(it['text'])}</li>" for it in watch) + "</ul>")
+        w("</section></div>")
+
+    quiet = page.get("quiet") or []
+    if quiet:
+        w(f'<section class="full" id="quiet"><h2>{_esc(t["quiet"])}</h2><div class="quietdesk">')
+        w("".join(f"<div><b>{_esc(q['title'])}</b>{_esc(q['text'])}</div>" for q in quiet) + "</div></section>")
+
+    w(f'<section class="full"><h2>{_esc(t["sources"])}</h2><ol class="sources">')
+    for s in page.get("sources") or []:
+        date = f" — {_esc(fmt_date(lang, s['date']))}" if s.get("date") else ""
+        w(f"<li>{_link(s)} — {_badge(lang, s['label'])}{date}</li>")
+    w("</ol></section>")
+    footer = t["footer"].format(n=counts["added"], s=counts["superseded"], d=counts["disputed"])
+    w(f"<footer><span>gözcü {_esc(run['run_id'])} · {_esc(footer)}</span>"
+      f"<span>{_esc(t['source_report'])}: {_esc(run['run_id'])}.md</span></footer>")
+    w("</div>\n</div>")
+    w(ARCHIVE_SCRIPT.replace("__LANG__", lang).replace("__RUN__", run["run_id"]))
+    w("</body>\n</html>\n")
+    return "\n".join(out)
+
+
+def archive_entries():
+    """Published pages per language, newest run first.
+
+    For each finished run, the page in the wanted language is listed; when
+    the run has none, its page in the other language is listed instead.
+    """
+    state = load_state()
+    result = {lang: [] for lang in TAGS}
+    for run_id in reversed(state.get("runs") or []):
+        try:
+            run, run_dir = load_run(run_id)
+        except GozcuError:
+            continue
+        pages = {}
+        for lang in TAGS:
+            dest = page_paths(run, run_dir, lang)["published"]
+            if dest.is_file():
+                headline = None
+                pj = run_dir / f"page.{lang}.json"
+                if pj.is_file():
+                    try:
+                        lead = json.loads(pj.read_text(encoding="utf-8")).get("lead") or {}
+                        headline = lead.get("headline") if isinstance(lead.get("headline"), str) else None
+                    except (ValueError, RecursionError, AttributeError):
+                        headline = None
+                pages[lang] = {"run_id": run["run_id"], "date": run["until"], "mode": run["mode"],
+                               "headline": headline, "href": dest.name, "lang": lang}
+        for lang in TAGS:
+            entry = pages.get(lang) or next(iter(pages.values()), None)
+            if entry:
+                result[lang].append(entry)
+    return result
+
+
+def render_archive(entries, current_run, lang):
+    t = PAGE_TEXT[lang]
+    items = []
+    for e in entries:
+        cur = e["run_id"] == current_run
+        kind = t["edition"][e["mode"]]
+        tag = f' <span class="lang">{_esc(e["lang"].upper())}</span>' if e["lang"] != lang else ""
+        head = f'<span class="h">{_esc(e["headline"])}</span>' if e.get("headline") else ""
+        mark = f'<span class="cur">{_esc(t["this_edition"])}</span>' if cur else ""
+        cls = ' class="current"' if cur else ""
+        items.append(f'<li{cls}><a href="{_esc(e["href"])}"><span class="d">{_esc(fmt_date(lang, e["date"]))}</span>'
+                     f'<span class="k">{_esc(kind)}{tag}</span>{head}{mark}</a></li>')
+    empty = "" if any(e["run_id"] != current_run for e in entries) else f'<p class="empty">{_esc(t["archive_empty"])}</p>'
+    return (f'<aside class="archive"><h2>{_esc(t["archive"])}</h2>'
+            f'<ul id="archive-list">{"".join(items)}</ul>{empty}</aside>')
+
+
+ARCHIVE_SCRIPT = """<script src="archive.js"></script>
+<script>
+(function () {
+  var data = window.GOZCU_ARCHIVE, lang = "__LANG__", current = "__RUN__";
+  if (!data || !data.entries || !data.entries[lang]) return;
+  var t = data.text[lang], list = document.getElementById("archive-list");
+  if (!list) return;
+  while (list.firstChild) list.removeChild(list.firstChild);
+  data.entries[lang].forEach(function (e) {
+    var li = document.createElement("li"), a = document.createElement("a");
+    if (e.run_id === current) li.className = "current";
+    a.href = e.href;
+    function span(cls, text) { var s = document.createElement("span"); s.className = cls; s.textContent = text; return s; }
+    a.appendChild(span("d", e.date_text));
+    var k = span("k", t.edition[e.mode]);
+    if (e.lang !== lang) k.appendChild(span("lang", e.lang.toUpperCase()));
+    a.appendChild(k);
+    if (e.headline) a.appendChild(span("h", e.headline));
+    if (e.run_id === current) a.appendChild(span("cur", t.this_edition));
+    li.appendChild(a);
+    list.appendChild(li);
+  });
+  var empty = document.querySelector(".archive .empty");
+  if (empty && data.entries[lang].some(function (e) { return e.run_id !== current; })) empty.remove();
+})();
+</script>"""
+
+
+def write_archive_js(entries):
+    data = {"entries": {lang: [dict(e, date_text=fmt_date(lang, e["date"])) for e in lst]
+                        for lang, lst in entries.items()},
+            "text": {lang: {"edition": PAGE_TEXT[lang]["edition"], "this_edition": PAGE_TEXT[lang]["this_edition"]}
+                     for lang in TAGS}}
+    body = json.dumps(data, ensure_ascii=True).replace("</", "<\\/")
+    write_text(home() / "reports" / "archive.js", f"window.GOZCU_ARCHIVE = {body};\n")
+
+
+def run_counts(run_id):
+    ledger = read_ledger()
+    by_id = {c.get("id"): c for c in ledger}
+    mine = [c for c in ledger if c.get("run") == run_id]
+    counts = {"added": len(mine), "superseded": 0, "disputed": 0}
+    for c in mine:
+        old = by_id.get(c.get("supersedes"))
+        if old and old.get("status") in ("superseded", "disputed"):
+            counts[old["status"]] += 1
+    return counts
+
+
+def cmd_publish(args):
+    require_home()
+    run_id = args.run
+    if run_id is None:
+        runs = load_state().get("runs") or []
+        if not runs:
+            raise GozcuError("no finished run to publish; run /gozcu:scan first")
+        run_id = runs[-1]
+    run, run_dir = load_run(run_id)
+    lang = args.lang or load_config().get("language", "en")
+    if lang not in TAGS:
+        raise GozcuError(f"language must be one of {', '.join(TAGS)}")
+    paths = page_paths(run, run_dir, lang)
+    if args.plan:
+        emit({"run_id": run["run_id"], "mode": run["mode"], "language": lang,
+              "run_language": run.get("language", "en"),
+              "report": str(run_dir / "report.md"),
+              "notes": [str(p) for p in sorted((run_dir / "notes").glob("*.md"))],
+              **{k: str(v) for k, v in paths.items()}})
+        return 0
+    problems = run_check(argparse.Namespace(run=run["run_id"]))
+    if problems:
+        emit({"ok": False, "problems": problems})
+        print("error: publish requires a report that passes check", file=sys.stderr)
+        return 1
+    if not paths["page_json"].is_file():
+        raise GozcuError(f"page file not found at {paths['page_json']}; the editor writes it first")
+    try:
+        page = json.loads(paths["page_json"].read_text(encoding="utf-8"))
+    except (ValueError, RecursionError) as e:
+        emit({"ok": False, "problems": [{"path": "$", "message": f"invalid JSON: {e}"}]})
+        return 1
+    problems = validate_page(page, run, run_dir, lang)
+    if problems:
+        emit({"ok": False, "problems": problems})
+        print(f"error: page check failed with {len(problems)} problem(s)", file=sys.stderr)
+        return 1
+    counts = run_counts(run["run_id"])
+    write_text(paths["published"], render_page(page, run, lang, counts))
+    archive = archive_entries()
+    html_text = render_page(page, run, lang, counts, archive[lang])
+    write_text(paths["page_html"], html_text)
+    write_text(paths["published"], html_text)
+    write_archive_js(archive)
+    opened = False
+    if args.open:
+        import webbrowser
+        opened = webbrowser.open(paths["published"].resolve().as_uri())
+    emit({"ok": True, "run_id": run["run_id"], "language": lang,
+          "page_html": str(paths["page_html"]), "published": str(paths["published"]),
+          "opened": opened})
+    return 0
+
+
 # ---------------------------------------------------------------- cli
 
 def build_parser():
@@ -972,6 +1559,13 @@ def build_parser():
     cl = sub.add_parser("run-close", help="finish a run after a passing check")
     cl.add_argument("--run", required=True)
     cl.set_defaults(func=cmd_run_close)
+
+    pb = sub.add_parser("publish", help="render the news page of a finished run")
+    pb.add_argument("--run", help="run id (default: the last finished run)")
+    pb.add_argument("--lang", choices=sorted(TAGS), help="page language (default: config language)")
+    pb.add_argument("--plan", action="store_true", help="print the input and output paths only")
+    pb.add_argument("--open", action="store_true", help="open the published page in the browser")
+    pb.set_defaults(func=cmd_publish)
     return p
 
 

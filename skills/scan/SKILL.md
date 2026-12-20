@@ -87,7 +87,21 @@ Arguments: `$ARGUMENTS` — optional topic ids (default: all topics) and optiona
 
 11. **Close.** `GZ run-close --run <run_id>`.
 
-12. **Reply** in the configured language (`en` or `tr`): 4–5 sentences — the window, how many new/changed claims, the one or two most important developments, whether any earlier claim was changed — then the report path on its own line. No tables, no extra sections.
+12. **Publish the news page.** `GZ publish --plan --run <run_id>` → keep `language`, `run_language`, `report`, `notes`, `page_json`. ONE `Agent` call, `subagent_type: "gozcu:editor"`:
+
+    ```
+    Build the news page for run <run_id>.
+    Mode: scan
+    Page language: <language>   (report language: <run_language>; translate if they differ)
+    Write only: <page_json>
+    Input files (read exactly these, nothing else):
+    - <report>
+    - <each path in notes>   (only for the quiet desks box)
+    ```
+
+    Then `GZ publish --run <run_id> --open`. If it exits 1 with `problems`, send them to the editor ONCE (`SendMessage` to the same editor, or a fresh `gozcu:editor` call with the same brief plus the problems and "fix only these entries, keep the rest"), then publish again. If it still fails, keep the closed run, say that the page could not be built and why, and give the report path only.
+
+13. **Reply** in the configured language (`en` or `tr`): 4–5 sentences — the window, how many new/changed claims, the one or two most important developments, whether any earlier claim was changed — then the published page path and the report path, each on its own line. No tables, no extra sections.
 
 ## Rules
 

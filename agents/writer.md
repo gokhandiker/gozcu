@@ -25,6 +25,8 @@ Label tags, used verbatim after the claim:
 | independent | `[independent]` | `[bağımsız]` |
 | unverified | `[unverified]` | `[doğrulanmamış]` |
 
+**Turkish reports keep software terms in English.** Write established software terms in English, with Turkish suffixes after an apostrophe: merge, merge queue, pull request, source control, code review, review agent, coding agent, shadow mode, rollout, deploy, continuous deployment, CI, CI job, pipeline, flaky test, end-to-end, test suite, repo, star, release, changelog, fetch, contributor, commit, branch, prompt, token, benchmark, observability, feature flag. For example: "review agent'ları", "release'i". Translate everyday words only. Do not write "birleştirme", "kod incelemesi", "gölge kip", "kararsız test", "test takımı", "depo", "yıldız" or "değişiklik günlüğü" for these.
+
 ## Rules
 
 - **Summary first (BLUF).** Three to five sentences: the most important result and what to do or watch. No preamble. Prefer words over numbers in the Summary unless the figure is sourced with a link and label tag in the same sentence.

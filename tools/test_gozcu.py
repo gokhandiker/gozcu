@@ -409,7 +409,7 @@ class FeedsTests(Base):
             return R()
         with unittest.mock.patch.object(gozcu.urllib.request, "urlopen", fake):
             gozcu.fetch("https://example.com/feed", 5)
-        self.assertTrue(seen["ua"].startswith("gozcu/0.1"))
+        self.assertTrue(seen["ua"].startswith("gozcu/0.2"))
 
 
 class LedgerTests(Base):
@@ -766,3 +766,165 @@ class RunCloseTests(Base):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+GOOD_PAGE = {
+    "language": "tr",
+    "brief": "Uber, inceleme aracının yorumlarının %75'ini yararlı bulduğunu söylüyor.",
+    "lead": {
+        "kicker": "Build, review ve release · Uber",
+        "headline": "Uber review agent yorumlarının çoğunu yararlı buluyor",
+        "dek": "Şirketin kendi ölçümü.",
+        "paragraphs": ["Uber yararlı yorum oranını 75% olarak bildiriyor."],
+        "stats": [{"value": "%75", "caption": "yararlı yorum"}],
+        "source": {"title": "Uber blog", "url": "https://example.com/uber-review", "date": "2025-08-12"},
+        "label": "company",
+    },
+    "stories": [],
+    "implications": {"items": [{"text": "Review agent'ı önce shadow mode'da dene."}]},
+    "corrections": [],
+    "watch": [{"title": "Android", "text": "Release notlarını izle."}],
+    "quiet": [{"title": "Mobil", "text": "Pencerede yeni bir şey yok."}],
+    "sources": [{"title": "Uber blog", "url": "https://example.com/uber-review",
+                 "label": "company", "date": None}],
+}
+
+
+class PublishTests(Base):
+    def setUp(self):
+        super().setUp()
+        self.ok("init")
+        self.set_ledger(CLAIM_UBER)
+        self.ok("config", "set", "language", "tr")
+        self.run = self.ok("run-open", "--mode", "scan")
+        shutil.copyfile(FIX / "good_scan_tr.md", self.run["report_path"])
+        self.ok("run-close", "--run", self.run["run_id"])
+        self.page_json = Path(self.run["run_dir"]) / "page.tr.json"
+
+    def publish(self, page, *extra):
+        self.page_json.write_text(json.dumps(page, ensure_ascii=False))
+        code, out, _ = self.run_cli("publish", "--run", self.run["run_id"], *extra)
+        return code, json.loads(out)
+
+    def messages(self, page):
+        code, res = self.publish(page)
+        self.assertEqual(code, 1)
+        return [f"{p['path']}: {p['message']}" for p in res["problems"]]
+
+    def test_plan_defaults_to_last_run_and_config_language(self):
+        plan = self.ok("publish", "--plan")
+        self.assertEqual(plan["run_id"], self.run["run_id"])
+        self.assertEqual(plan["language"], "tr")
+        self.assertTrue(plan["page_json"].endswith("page.tr.json"))
+        self.assertTrue(plan["published"].endswith(f"{self.run['run_id']}.html"))
+        en = self.ok("publish", "--plan", "--lang", "en")
+        self.assertTrue(en["published"].endswith(f"{self.run['run_id']}.en.html"))
+
+    def test_renders_escaped_page(self):
+        page = json.loads(json.dumps(GOOD_PAGE))
+        page["lead"]["dek"] = "Şirket & ölçüm \"tırnak\""
+        code, res = self.publish(page)
+        self.assertEqual(code, 0, res)
+        html_text = Path(res["published"]).read_text()
+        self.assertIn('<html lang="tr">', html_text)
+        self.assertIn("Şirket &amp; ölçüm &quot;tırnak&quot;", html_text)
+        self.assertIn("şirket beyanı", html_text)
+        self.assertIn("12 Ağustos 2025", html_text)
+        self.assertIn("Sakin masalar", html_text)
+        self.assertIn('href="https://example.com/uber-review"', html_text)
+        self.assertEqual(Path(res["page_html"]).read_text(), html_text)
+
+    def test_figure_must_come_from_report(self):
+        page = json.loads(json.dumps(GOOD_PAGE))
+        page["lead"]["paragraphs"].append("Oran sonra 82% oldu.")
+        self.assertTrue(any("figure '82'" in m for m in self.messages(page)))
+
+    def test_number_format_and_rounding_allowed(self):
+        report = Path(self.run["report_path"])
+        report.write_text(report.read_text().replace(
+            "- 2026 eğilimleri hakkında sayısız bir madde.",
+            "- Spec Kit 156.3k star gösteriyor [şirket beyanı] ([repo](https://example.com/uber-review))."))
+        page = json.loads(json.dumps(GOOD_PAGE))
+        page["lead"]["paragraphs"].append("Spec Kit 156,3 bin star, yani 156 bin üstü.")
+        code, res = self.publish(page)
+        self.assertEqual(code, 0, res)
+
+    def test_url_must_come_from_report(self):
+        page = json.loads(json.dumps(GOOD_PAGE))
+        page["lead"]["source"]["url"] = "https://evil.example.com/x"
+        self.assertTrue(any("does not appear in report.md" in m for m in self.messages(page)))
+
+    def test_html_label_and_quiet_rules(self):
+        page = json.loads(json.dumps(GOOD_PAGE))
+        page["lead"]["headline"] = "<script>alert(1)</script>"
+        page["lead"]["label"] = "rumor"
+        page["quiet"][0]["text"] = "En yeni yazı 75 gün önce."
+        page["implications"]["items"][0]["text"] = "Oran %75."
+        msgs = self.messages(page)
+        self.assertTrue(any("no HTML" in m for m in msgs))
+        self.assertTrue(any(m.startswith("lead.label") for m in msgs))
+        self.assertTrue(any("quiet desks must not contain figures" in m for m in msgs))
+        self.assertTrue(any("item has no label" in m for m in msgs))
+
+    def test_corrections_required_for_superseded(self):
+        newer = dict(CLAIM_UBER, id="c-22222222", supersedes="c-11111111", run=self.run["run_id"],
+                     claim="uReview rates 80% useful.", figure="80% useful")
+        old = dict(CLAIM_UBER, status="superseded")
+        self.set_ledger(old, newer)
+        report = Path(self.run["report_path"])
+        report.write_text(report.read_text().replace(
+            "## Değişen ya da geçersizleşen iddialar\nYok.",
+            "## Değişen ya da geçersizleşen iddialar\n- c-11111111 yerini c-22222222'ye bıraktı."))
+        msgs = self.messages(GOOD_PAGE)
+        self.assertTrue(any("missing superseded or disputed ids: c-11111111" in m for m in msgs))
+
+    def test_private_profile_text_refused(self):
+        page = json.loads(json.dumps(GOOD_PAGE))
+        page["brief"] = "Acme Corp için önemli."
+        self.assertTrue(any("private" in m for m in self.messages(page)))
+
+    def test_requires_page_file_and_passing_report(self):
+        code, _, err = self.run_cli("publish", "--run", self.run["run_id"])
+        self.assertEqual(code, 2)
+        self.assertIn("page file not found", err)
+        Path(self.run["report_path"]).write_text("no title\n")
+        code, res = self.publish(GOOD_PAGE)
+        self.assertEqual(code, 1)
+        self.assertIn("rule", res["problems"][0])
+
+    def test_nothing_new_page(self):
+        page = json.loads(json.dumps(GOOD_PAGE))
+        page["lead"] = None
+        code, res = self.publish(page)
+        self.assertEqual(code, 0, res)
+        self.assertIn("Bu pencerede yeni bir şey yok.", Path(res["published"]).read_text())
+
+    def test_archive_sidebar_lists_earlier_editions(self):
+        code, first = self.publish(GOOD_PAGE)
+        self.assertEqual(code, 0, first)
+        first_html = Path(first["published"]).read_text()
+        self.assertIn("Önceki sayılar", first_html)
+        self.assertIn("Henüz önceki sayı yok.", first_html)
+        self.assertIn('<script src="archive.js"></script>', first_html)
+
+        second_run = self.ok("run-open", "--mode", "scan", "--days", "3")
+        shutil.copyfile(FIX / "good_scan_tr.md", second_run["report_path"])
+        self.ok("run-close", "--run", second_run["run_id"])
+        page = json.loads(json.dumps(GOOD_PAGE))
+        page["lead"]["headline"] = "İkinci sayının manşeti"
+        (Path(second_run["run_dir"]) / "page.tr.json").write_text(json.dumps(page, ensure_ascii=False))
+        code, out, err = self.run_cli("publish", "--run", second_run["run_id"])
+        self.assertEqual(code, 0, err)
+        second_html = Path(json.loads(out)["published"]).read_text()
+        self.assertIn(f'href="{self.run["run_id"]}.html"', second_html)
+        self.assertNotIn("Henüz önceki sayı yok.", second_html)
+        self.assertIn('<li class="current"><a href="' + second_run["run_id"] + '.html"', second_html)
+
+        js = (self.home / "reports" / "archive.js").read_text()
+        self.assertTrue(js.startswith("window.GOZCU_ARCHIVE = "))
+        data = json.loads(js[len("window.GOZCU_ARCHIVE = "):].rstrip().rstrip(";"))
+        ids = [e["run_id"] for e in data["entries"]["tr"]]
+        self.assertEqual(ids, [second_run["run_id"], self.run["run_id"]])
+        self.assertEqual(data["entries"]["tr"][0]["headline"], "İkinci sayının manşeti")
+        # The English list falls back to the Turkish pages.
+        self.assertEqual([e["lang"] for e in data["entries"]["en"]], ["tr", "tr"])
