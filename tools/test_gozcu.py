@@ -409,7 +409,7 @@ class FeedsTests(Base):
             return R()
         with unittest.mock.patch.object(gozcu.urllib.request, "urlopen", fake):
             gozcu.fetch("https://example.com/feed", 5)
-        self.assertTrue(seen["ua"].startswith("gozcu/0.2"))
+        self.assertTrue(seen["ua"].startswith("gozcu/"))
 
 
 class LedgerTests(Base):
@@ -928,3 +928,55 @@ class PublishTests(Base):
         self.assertEqual(data["entries"]["tr"][0]["headline"], "İkinci sayının manşeti")
         # The English list falls back to the Turkish pages.
         self.assertEqual([e["lang"] for e in data["entries"]["en"]], ["tr", "tr"])
+
+
+class NotesCheckTests(Base):
+    SOURCES = [
+        {"id": "uber-eng", "name": "Uber Engineering", "url": "https://uber.com/blog", "feed_url": None,
+         "topics": ["build-review-test", "mobile"]},
+        {"id": "gh-changelog", "name": "GitHub changelog", "url": "https://github.blog/changelog",
+         "feed_url": "https://github.blog/changelog/feed", "topics": ["build-review-test"]},
+    ]
+
+    def setUp(self):
+        super().setUp()
+        self.ok("init")
+        (self.home / "sources.json").write_text(json.dumps(self.SOURCES))
+        topics = [dict(t) for t in TOPICS]
+        topics[1]["companies"] = ["A", "B", "C", "D", "E", "F", "G", "H", "I", "J", "K", "L"]
+        (self.home / "topics.json").write_text(json.dumps(topics))
+        self.run = self.ok("run-open", "--mode", "scan")
+        self.notes = Path(self.run["notes_dir"])
+
+    def notes_check(self):
+        code, out, _ = self.run_cli("notes-check", "--run", self.run["run_id"])
+        res = json.loads(out)
+        self.assertEqual(code, 0 if res["ok"] else 1)
+        return [p["message"] for p in res["problems"]]
+
+    def test_run_open_writes_hand_check_lists(self):
+        ctx = Path(self.run["context_dir"])
+        build = (ctx / "build-review-test.sources.md").read_text()
+        self.assertIn("- uber-eng — Uber Engineering — https://uber.com/blog", build)
+        self.assertNotIn("gh-changelog", build)
+        self.assertIn("(none:", (ctx / "scope-design.sources.md").read_text())
+
+    def test_missing_section_sources_and_searches(self):
+        (self.notes / "mobile.md").write_text("# mobile\n\n## Takeaway\nNothing.\n")
+        (self.notes / "build-review-test.md").write_text(
+            "# build\n\n## Checked\n- search: a b c — in window: none\n- search: d e f — in window: none\n\n## Gaps\n- x\n")
+        msgs = self.notes_check()
+        self.assertTrue(any("missing '## Checked'" in m for m in msgs))
+        self.assertTrue(any("2 search line(s)" in m and "at least 4" in m for m in msgs))
+        self.assertTrue(any("hand-check sources not listed" in m and "uber-eng" in m for m in msgs))
+
+    def test_complete_notes_pass(self):
+        searches = "".join(f"- search: q{i} — in window: none\n" for i in range(4))
+        (self.notes / "build-review-test.md").write_text(
+            "# build\n\n## Checked\n- source: uber-eng — newest: 2026-12-18\n" + searches)
+        (self.notes / "scope-design.md").write_text(
+            "# scope\n\n## Checked\n" + "".join(f"* Search: s{i} — none\n" for i in range(3)))
+        self.assertEqual(self.notes_check(), [])
+
+    def test_empty_notes_dir(self):
+        self.assertEqual(self.notes_check(), ["no notes files"])

@@ -52,8 +52,8 @@ Arguments: `$ARGUMENTS` — optional topic ids (default: all topics) and optiona
    Files (read these first):
    - Known claims (do not repeat; update or dispute them by ledger id): <context_dir>/<topic>.md   (one per topic id of the group)
    - Candidate feed items for your topic: <candidates_dir>/<topic>.md   (one per topic id of the group)
-   - Unmatched items: <candidates_dir>/unmatched.md — only if budget remains; look at lines whose hint includes your topic
-   - Sources to check by hand: <home>/sources.json — entries whose topics include your topic and whose feed_url is null
+   - Unmatched items: <candidates_dir>/unmatched.md — only the lines whose hint includes your topic
+   - Sources to check by hand (open every one): <context_dir>/<topic>.sources.md   (one per topic id of the group)
 
    Output files (write only these two):
    - Notes: <notes_dir>/<file name>.md
@@ -62,11 +62,13 @@ Arguments: `$ARGUMENTS` — optional topic ids (default: all topics) and optiona
    Follow your agent instructions for note format, claim schema, labels, privacy and budget. Reply with a 5–10 line summary only.
    ```
 
-7. **Merge claims.** `GZ ledger merge --run <run_id>`. Keep `added`, `duplicates`, `superseded`, `disputed`. If it exits 1 with invalid lines, group them by file and send them ONCE to the owning researcher (`SendMessage` to the same agent, or a fresh `gozcu:researcher` call with the same brief plus the problems and "fix only these lines in <claims file>, keep the rest"), then run `ledger merge` again (duplicates are skipped, so re-merging is safe). If lines are still invalid, continue and mention it in the final reply.
+7. **Check the notes.** `GZ notes-check --run <run_id>`. It verifies that each notes file has a `## Checked` section listing every hand-check source of its topic and enough searches for the topic's companies. If it exits 1, group the `problems` by file and send them ONCE to the owning researcher (`SendMessage` to the same agent, or a fresh `gozcu:researcher` call with the same brief plus "finish the missing checklist steps listed here, then rewrite your notes and claims: <problems>"), then run `notes-check` again. If problems remain, continue and name the topics that were not fully checked in the final reply.
 
-8. **Ledger view for the writer.** `GZ ledger show --run <run_id> > "<run_dir>/ledger-show.md"`. This is the source of truth for added claims and the older claims they supersede or dispute, across multiple merges (per-call id lists are not). Do not read it yourself.
+8. **Merge claims.** `GZ ledger merge --run <run_id>`. Keep `added`, `duplicates`, `superseded`, `disputed`. If it exits 1 with invalid lines, group them by file and send them ONCE to the owning researcher (`SendMessage` to the same agent, or a fresh `gozcu:researcher` call with the same brief plus the problems and "fix only these lines in <claims file>, keep the rest"), then run `ledger merge` again (duplicates are skipped, so re-merging is safe). If lines are still invalid, continue and mention it in the final reply.
 
-9. **Write the report.** Even if nothing was added, spawn the writer (the report then says nothing new was found). ONE `Agent` call, `subagent_type: "gozcu:writer"`:
+9. **Ledger view for the writer.** `GZ ledger show --run <run_id> > "<run_dir>/ledger-show.md"`. This is the source of truth for added claims and the older claims they supersede or dispute, across multiple merges (per-call id lists are not). Do not read it yourself.
+
+10. **Write the report.** Even if nothing was added, spawn the writer (the report then says nothing new was found). ONE `Agent` call, `subagent_type: "gozcu:writer"`:
 
    ```
    Write the report for run <run_id>.
@@ -83,11 +85,11 @@ Arguments: `$ARGUMENTS` — optional topic ids (default: all topics) and optiona
    The "Changed or invalidated claims" section must list EVERY superseded or disputed id shown in ledger-show.md with the old and new claim, or contain only "None." (en) / "Yok." (tr).
    ```
 
-10. **Check.** `GZ check --run <run_id>`. If `ok` is false, send the `problems` to the writer ONCE (`SendMessage` to the same writer, or a fresh `gozcu:writer` call with the same brief plus the problems and "fix only these, keep everything else"), then check again. If it still fails, stop, show the problems to the user and do NOT run `run-close`.
+11. **Check.** `GZ check --run <run_id>`. If `ok` is false, send the `problems` to the writer ONCE (`SendMessage` to the same writer, or a fresh `gozcu:writer` call with the same brief plus the problems and "fix only these, keep everything else"), then check again. If it still fails, stop, show the problems to the user and do NOT run `run-close`.
 
-11. **Close.** `GZ run-close --run <run_id>`.
+12. **Close.** `GZ run-close --run <run_id>`.
 
-12. **Publish the news page.** `GZ publish --plan --run <run_id>` → keep `language`, `run_language`, `report`, `notes`, `page_json`. ONE `Agent` call, `subagent_type: "gozcu:editor"`:
+13. **Publish the news page.** `GZ publish --plan --run <run_id>` → keep `language`, `run_language`, `report`, `notes`, `page_json`. ONE `Agent` call, `subagent_type: "gozcu:editor"`:
 
     ```
     Build the news page for run <run_id>.
@@ -101,7 +103,7 @@ Arguments: `$ARGUMENTS` — optional topic ids (default: all topics) and optiona
 
     Then `GZ publish --run <run_id> --open`. If it exits 1 with `problems`, send them to the editor ONCE (`SendMessage` to the same editor, or a fresh `gozcu:editor` call with the same brief plus the problems and "fix only these entries, keep the rest"), then publish again. If it still fails, keep the closed run, say that the page could not be built and why, and give the report path only.
 
-13. **Reply** in the configured language (`en` or `tr`): 4–5 sentences — the window, how many new/changed claims, the one or two most important developments, whether any earlier claim was changed — then the published page path and the report path, each on its own line. No tables, no extra sections.
+14. **Reply** in the configured language (`en` or `tr`): 4–5 sentences — the window, how many new/changed claims, the one or two most important developments, whether any earlier claim was changed — then the published page path and the report path, each on its own line. No tables, no extra sections.
 
 ## Rules
 

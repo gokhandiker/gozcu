@@ -22,7 +22,7 @@ import xml.etree.ElementTree as ET
 from pathlib import Path
 from urllib.parse import urlsplit, urlunsplit
 
-USER_AGENT = "gozcu/0.2 (+https://github.com/gokhandiker/gozcu)"
+USER_AGENT = "gozcu/0.3 (+https://github.com/gokhandiker/gozcu)"
 DEFAULTS_DIR = Path(__file__).resolve().parent.parent / "defaults"
 DEFAULT_CONFIG = {
     "language": "en",
@@ -191,6 +191,94 @@ def format_claims(claims):
         f"({c['url']}, {c.get('published') or 'n/a'}) {c['id']}\n" for c in claims)
 
 
+def load_sources():
+    p = home() / "sources.json"
+    if not p.exists():
+        return []
+    data = read_json(p, "sources.json")
+    return data if isinstance(data, list) else []
+
+
+def hand_sources(sources, topic):
+    """Sources of a topic that have no feed and must be checked by hand."""
+    return [s for s in sources if isinstance(s, dict) and topic in (s.get("topics") or [])
+            and not s.get("feed_url") and isinstance(s.get("id"), str)]
+
+
+def format_hand_sources(topic, items):
+    head = (f"# {topic} — sources to check by hand\n\n"
+            "Open each one and note its newest post date under `## Checked` as "
+            "`- source: <id> — newest: YYYY-MM-DD` (or `— could not open: <reason>`).\n\n")
+    if not items:
+        return head + "- (none: every source of this topic has a feed, which `feeds` already read)\n"
+    return head + "".join(f"- {s['id']} — {s.get('name') or s['id']} — {s.get('url') or 'n/a'}\n"
+                          for s in items)
+
+
+# ---------------------------------------------------------------- notes-check
+
+MIN_SEARCHES = 3
+
+
+def required_searches(topic):
+    companies = topic.get("companies") or []
+    return max(MIN_SEARCHES, -(-len(companies) // 3))
+
+
+def notes_checked_section(text):
+    lines = text.splitlines()
+    start = next((i for i, l in enumerate(lines) if l.strip().lower() == "## checked"), None)
+    if start is None:
+        return None
+    end = next((i for i in range(start + 1, len(lines)) if lines[i].startswith("## ")), len(lines))
+    return lines[start + 1:end]
+
+
+def run_notes_check(args):
+    run, run_dir = load_run(args.run)
+    topics = {t["id"]: t for t in read_json(home() / "topics.json", "topics.json")
+              if isinstance(t, dict) and "id" in t}
+    sources = load_sources()
+    problems = []
+    files = sorted((run_dir / "notes").glob("*.md"))
+    if not files:
+        problems.append({"file": str(run_dir / "notes"), "message": "no notes files"})
+    for f in files:
+        section = notes_checked_section(f.read_text(encoding="utf-8", errors="replace"))
+        if section is None:
+            problems.append({"file": str(f), "message": "missing '## Checked' section"})
+            continue
+        checked = set()
+        searches = 0
+        for l in section:
+            m = re.match(r"^\s*[-*]\s+source:\s*([^\s—,;]+)", l, re.IGNORECASE)
+            if m:
+                checked.add(m.group(1).strip().lower())
+            if re.match(r"^\s*[-*]\s+search:\s*\S", l, re.IGNORECASE):
+                searches += 1
+        topic = topics.get(f.stem) if run["mode"] == "scan" else None
+        need = required_searches(topic) if topic else MIN_SEARCHES
+        if searches < need:
+            problems.append({"file": str(f), "message":
+                             f"{searches} search line(s) under '## Checked'; at least {need} needed "
+                             f"(one '- search: <query> — ...' line per search, companies of the brief covered)"})
+        if topic:
+            missing = [s["id"] for s in hand_sources(sources, topic["id"]) if s["id"].lower() not in checked]
+            if missing:
+                problems.append({"file": str(f), "message":
+                                 "hand-check sources not listed under '## Checked': " + ", ".join(missing)})
+    return problems
+
+
+def cmd_notes_check(args):
+    problems = run_notes_check(args)
+    emit({"ok": not problems, "problems": problems})
+    if problems:
+        print(f"error: notes check failed with {len(problems)} problem(s)", file=sys.stderr)
+        return 1
+    return 0
+
+
 # ---------------------------------------------------------------- init / config
 
 def cmd_init(args):
@@ -318,8 +406,10 @@ def cmd_run_open(args):
            "question": question, "language": cfg["language"],
            "partial": partial, "days_override": args.days is not None}
     write_json(run_dir / "run.json", run)
+    sources = load_sources()
     for tid in selected:
         write_text(run_dir / "context" / f"{tid}.md", format_claims(active_claims(tid)[:CONTEXT_LIMIT]))
+        write_text(run_dir / "context" / f"{tid}.sources.md", format_hand_sources(tid, hand_sources(sources, tid)))
     emit({**run, "home": str(home().resolve()), "run_dir": str(run_dir),
           "notes_dir": str(run_dir / "notes"), "claims_dir": str(run_dir / "claims"),
           "context_dir": str(run_dir / "context"), "candidates_dir": str(run_dir / "candidates"),
@@ -1551,6 +1641,10 @@ def build_parser():
     li.add_argument("--file", required=True)
     li.add_argument("--run", required=True)
     l.set_defaults(func=cmd_ledger)
+
+    nc = sub.add_parser("notes-check", help="check that researchers covered their checklist")
+    nc.add_argument("--run", required=True)
+    nc.set_defaults(func=cmd_notes_check)
 
     k = sub.add_parser("check", help="validate report.md")
     k.add_argument("--run", required=True)

@@ -1,6 +1,6 @@
 {
   "name": "gozcu",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "description": "Lookout for how leading tech companies use AI across the product lifecycle. Delta scans against a claim ledger, sourced and labelled reports in English or Turkish, published as a news page.",
   "author": {
     "name": "gokhandiker"

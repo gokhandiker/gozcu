@@ -112,7 +112,8 @@ A scan with explicit topics or `--days` does not move the global `last_scan`; th
 - **Delta via the ledger.** Researchers receive the known claims for their topic and report only new or changed ones. Updates and contradictions point at the ledger id they replace.
 - **Deterministic checks.** Feed collection, ledger merge and report validation (headings, links and labels on every figure, ledger ids, no private lines) are done by `tools/gozcu.py`, not by the model.
 - **The news page cannot add facts.** The editor agent writes only page content (JSON); `publish` refuses any figure or link that is not in the report, escapes all text and renders the page from a fixed template.
-- Researchers and the page editor run on a mid-size model (researchers with a budget of about 20 tool calls); only the writer uses the larger model.
+- Researchers and the page editor run on a mid-size model; only the writer uses the larger model.
+- **Researchers follow a checklist.** Before reporting "nothing new" a researcher must open every source of its topic that has no feed (listed for it in `context/<topic>.sources.md`), read the unmatched items hinted at its topic and search every company of the topic (about 30 tool calls). Its notes end with a `## Checked` section; `gozcu.py notes-check` verifies it and the coordinator sends incomplete notes back once.
 
 ## Tests
 

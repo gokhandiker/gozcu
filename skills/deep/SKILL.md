@@ -41,7 +41,7 @@ Argument: `$ARGUMENTS` — the question, optionally with `--days N`. If the ques
    Files (read these first if they exist):
    - Known claims: <context_dir>/<angle>.md
    - Candidate feed items (hints, filter by relevance to your scope): <candidates_dir>/all.md
-   - Unmatched items: <candidates_dir>/unmatched.md — only if budget remains
+   - Unmatched items: <candidates_dir>/unmatched.md — skim for items relevant to your scope
    - Sources: <home>/sources.json
 
    Output files (write only these two):
@@ -52,11 +52,13 @@ Argument: `$ARGUMENTS` — the question, optionally with `--days N`. If the ques
    Follow your agent instructions for note format, claim schema, labels, privacy and budget. Reply with a 5–10 line summary only.
    ```
 
-4. **Merge.** `GZ ledger merge --run <run_id>`. If it exits 1 with invalid lines, send them ONCE to the owning researcher (`SendMessage` to the same agent, or a fresh `gozcu:researcher` call with the same brief plus the problems and "fix only these lines in <claims file>, keep the rest"), then merge again (duplicates are skipped). If still invalid, continue and mention it.
+4. **Check the notes.** `GZ notes-check --run <run_id>`. It verifies that each notes file has a `## Checked` section with at least three searches. If it exits 1, send each file's `problems` ONCE to the owning researcher (`SendMessage`, or a fresh `gozcu:researcher` call with the same brief plus "finish the missing checklist steps listed here, then rewrite your notes and claims: <problems>"), then check again. If problems remain, continue and mention them in the final reply.
 
-5. **Ledger view.** `GZ ledger show --run <run_id> > "<run_dir>/ledger-show.md"`. Do not read it yourself.
+5. **Merge.** `GZ ledger merge --run <run_id>`. If it exits 1 with invalid lines, send them ONCE to the owning researcher (`SendMessage` to the same agent, or a fresh `gozcu:researcher` call with the same brief plus the problems and "fix only these lines in <claims file>, keep the rest"), then merge again (duplicates are skipped). If still invalid, continue and mention it.
 
-6. **Writer.** ONE `Agent` call, `subagent_type: "gozcu:writer"`:
+6. **Ledger view.** `GZ ledger show --run <run_id> > "<run_dir>/ledger-show.md"`. Do not read it yourself.
+
+7. **Writer.** ONE `Agent` call, `subagent_type: "gozcu:writer"`:
 
    ```
    Write the report for run <run_id>.
@@ -74,11 +76,11 @@ Argument: `$ARGUMENTS` — the question, optionally with `--days N`. If the ques
    Merge summary: added <n>, duplicates <n>, superseded <n>, disputed <n>.
    ```
 
-7. **Check.** `GZ check --run <run_id>`. On failure send the `problems` to the writer ONCE (`SendMessage` to the same writer, or a fresh `gozcu:writer` call with the same brief plus the problems and "fix only these"), then check again. If it still fails, stop, show the problems and do NOT run `run-close`.
+8. **Check.** `GZ check --run <run_id>`. On failure send the `problems` to the writer ONCE (`SendMessage` to the same writer, or a fresh `gozcu:writer` call with the same brief plus the problems and "fix only these"), then check again. If it still fails, stop, show the problems and do NOT run `run-close`.
 
-8. **Close.** `GZ run-close --run <run_id>`. Deep runs do not change `last_scan`.
+9. **Close.** `GZ run-close --run <run_id>`. Deep runs do not change `last_scan`.
 
-9. **Publish the news page.** `GZ publish --plan --run <run_id>` → keep `language`, `run_language`, `report`, `notes`, `page_json`. ONE `Agent` call, `subagent_type: "gozcu:editor"`:
+10. **Publish the news page.** `GZ publish --plan --run <run_id>` → keep `language`, `run_language`, `report`, `notes`, `page_json`. ONE `Agent` call, `subagent_type: "gozcu:editor"`:
 
    ```
    Build the news page for run <run_id>.
@@ -91,7 +93,7 @@ Argument: `$ARGUMENTS` — the question, optionally with `--days N`. If the ques
 
    Then `GZ publish --run <run_id> --open`. If it exits 1 with `problems`, send them to the editor ONCE (`SendMessage` to the same editor, or a fresh `gozcu:editor` call with the same brief plus the problems and "fix only these entries, keep the rest"), then publish again. If it still fails, say that the page could not be built and why, and give the report path only.
 
-10. **Reply** in the configured language: 4–5 sentences answering the question as far as the evidence goes, noting how strong the evidence is (company claims vs independent), then the published page path and the report path, each on its own line.
+11. **Reply** in the configured language: 4–5 sentences answering the question as far as the evidence goes, noting how strong the evidence is (company claims vs independent), then the published page path and the report path, each on its own line.
 
 ## Rules
 
